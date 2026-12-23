@@ -54,7 +54,7 @@ $('#nav').innerHTML=['เบิก','คืน ('+open.length+')','สรุป'
 let h='<div id="msg" role="status" style="color:var(--o);font-weight:600"></div>';
 if(tab==0)h+=`<h3>1. เลือกกุญแจ</h3><div class="keys">${K.map(k=>{const left=k.q-out(k.id);return `<button data-key="${k.id}" style="--c:${k.color}" class="${sel.has(k.id)?'on':''}" ${left<1?'disabled':''}><b>${k.id}</b> ${k.n}<small>${k.u} · ${left<1?'ถูกเบิกหมด':'ว่าง '+left+'/'+k.q}</small></button>`}).join('')}</div>
 <h3>2. ข้อมูลผู้เบิก</h3>${inp('who','ชื่อผู้เบิก')}${inp('dept','แผนก')}${inp('duty','Duty ผู้จ่ายกุญแจ')}${inp('note','หมายเหตุ (ไม่บังคับ)')}
-<label class="ph">📷 ${photo?'ถ่ายรูปใหม่':'ถ่ายรูปผู้เบิก'}<input id="cam" type="file" accept="image/*" capture="user"></label>
+<button class="go" id="open" style="background:var(--b);border-color:var(--b);margin-bottom:8px">📷 ${photo?'ถ่ายรูปใหม่':'เปิดกล้องถ่ายรูปผู้เบิก'}</button>
 ${photo?`<p><img src="${photo}" alt="รูปที่ถ่าย" style="width:140px;height:140px"></p>`:''}
 <button class="go" id="borrow">ยืนยันเบิกกุญแจ (${sel.size})</button>`;
 if(tab==1)h+=open.map(r=>card(r,1)).join('')||'<p>ไม่มีกุญแจค้างคืน</p>';
@@ -67,9 +67,19 @@ if(tab==3){const l=R.filter(r=>(r.who+r.dept+names(r.keys)).toLowerCase().includ
 h+=`<input id="find" placeholder="ค้นหาชื่อ แผนก หรือกุญแจ" value="${esc(find)}"><button id="csv">ดาวน์โหลดไฟล์ Excel (CSV)</button>${l.slice(0,100).map(r=>card(r)).join('')||'<p>ไม่พบรายการ</p>'}`}
 $('#main').innerHTML=h;photos()}
 document.addEventListener('input',e=>{const i=e.target.id;if(['who','dept','duty','note'].includes(i))F[i]=e.target.value;if(i=='find'){find=e.target.value;draw();const f=$('#find');f.focus();f.setSelectionRange(find.length,find.length)}});
-document.addEventListener('change',e=>{if(e.target.id!='cam'||!e.target.files[0])return;const im=new Image,u=URL.createObjectURL(e.target.files[0]);im.onload=()=>{const s=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);draw()};im.onerror=()=>msg('เปิดรูปไม่ได้ กรุณาถ่ายใหม่');im.src=u});
+function shrink(src,w,h){const s=Math.min(1,480/Math.max(w,h)),c=document.createElement('canvas');c.width=w*s;c.height=h*s;c.getContext('2d').drawImage(src,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7)}
+let stream=null,facing='user';
+function closeCam(){stream?.getTracks().forEach(x=>x.stop());stream=null;$('#view')?.remove()}
+async function openCam(){closeCam();const v=document.createElement('div');v.id='view';v.style.cssText='position:fixed;inset:0;z-index:9;background:#000;color:#fff;display:flex;flex-direction:column;gap:8px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))';
+v.innerHTML='<video autoplay playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div id="cmsg" role="status">กำลังเปิดกล้อง…</div><button class="go" id="shot">ถ่ายรูป</button><button id="flip">สลับกล้องหน้า/หลัง</button><label class="ph">กล้องไม่ขึ้น? เลือกรูปหรือถ่ายด้วยแอปกล้อง<input id="cam" type="file" accept="image/*" capture="user"></label><button id="cancel">ยกเลิก</button>';document.body.append(v);
+try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});if(!v.isConnected){s.getTracks().forEach(x=>x.stop());return}stream=s;v.querySelector('video').srcObject=s;$('#cmsg').textContent=''}catch{if(v.isConnected)$('#cmsg').textContent='เปิดกล้องไม่ได้ ให้อนุญาตใช้กล้อง และเปิดลิงก์ด้วย Chrome หรือ Safari (ไม่ใช่ใน LINE)'}}
+document.addEventListener('change',e=>{if(e.target.id!='cam'||!e.target.files[0])return;const im=new Image,u=URL.createObjectURL(e.target.files[0]);im.onload=()=>{shrink(im,im.width,im.height);URL.revokeObjectURL(u);closeCam();draw()};im.onerror=()=>{$('#cmsg').textContent='เปิดรูปไม่ได้ กรุณาลองใหม่'};im.src=u});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-if(b.id=='enter'){window.PIN=$('#pin').value;try{localStorage.pin=window.PIN}catch{}load()}
+if(b.id=='open')openCam();
+else if(b.id=='cancel')closeCam();
+else if(b.id=='flip'){facing=facing=='user'?'environment':'user';openCam()}
+else if(b.id=='shot'){const v=$('#view video');if(!v.videoWidth)return;shrink(v,v.videoWidth,v.videoHeight);closeCam();draw()}
+else if(b.id=='enter'){window.PIN=$('#pin').value;try{localStorage.pin=window.PIN}catch{}load()}
 else if(d.tab){tab=+d.tab;draw()}
 else if(d.key){sel.has(d.key)?sel.delete(d.key):sel.add(d.key);const y=scrollY;draw();scrollTo(0,y)}
 else if(b.id=='borrow'){const miss=!sel.size?'เลือกกุญแจอย่างน้อย 1 ดอก':!F.who?.trim()?'กรอกชื่อผู้เบิก':!F.duty?.trim()?'กรอกชื่อ Duty':!photo?'ถ่ายรูปผู้เบิกก่อน':'';if(miss){msg(miss);scrollTo(0,0);return}
