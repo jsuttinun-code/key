@@ -42,12 +42,12 @@ const late=r=>!r.back&&Date.now()-r.at>12*36e5;
 const pin=()=>{try{return localStorage.pin||window.PIN||''}catch{return window.PIN||''}};
 async function api(body,q=''){const x=await fetch('/api/records'+q,{method:body?'POST':'GET',headers:{'x-pin':encodeURIComponent(pin()),'content-type':'application/json'},body:body&&JSON.stringify(body)});const j=await x.json().catch(()=>({}));if(x.status==401){ready=false;login();}if(!x.ok)throw Error(j.error||'เชื่อมต่อไม่ได้');return j}
 function login(){$('#nav').innerHTML='';$('#main').innerHTML='<div id="msg" role="status"></div><input id="pin" type="password" placeholder="รหัสเข้าระบบ (PIN)" aria-label="PIN"><button class="go" id="enter">เข้าระบบ</button>'}
-async function load(){try{R=(await api()).records;ready=true;const a=document.activeElement;if(!(a&&a.tagName=='INPUT'&&tab<2)){const y=scrollY,k=a&&a.id;draw();scrollTo(0,y);if(k=='find')$('#find').focus()}}catch(e){if($('#msg'))msg(e.message)}}
+async function load(){try{R=(await api()).records;ready=true;const a=document.activeElement;if(!(a&&a.tagName=='INPUT'&&tab<2)){const y=scrollY,k=a&&a.id;const keep=[...document.querySelectorAll('#main input[id]')].map(i=>[i.id,i.value]),m=$('#msg')?.textContent;draw();keep.forEach(([id,v])=>{const i=document.getElementById(id);if(i)i.value=v});if(m)msg(m);scrollTo(0,y);if(k=='find')$('#find').focus()}}catch(e){if($('#msg'))msg(e.message)}}
 function photos(){document.querySelectorAll('img[data-p]').forEach(async i=>{const id=i.dataset.p;try{pics[id]??=api(null,'?photo='+id);i.src=(await pics[id]).photo||''}catch{delete pics[id]}})}
 function msg(s){$('#msg').textContent=s}
 const inp=(id,l)=>`<input id="${id}" placeholder="${l}" aria-label="${l}" value="${esc(F[id])}">`;
 function card(r,ret){return `<div class="box row ${late(r)?'late':''}"><img data-p="${esc(r.id)}" alt="รูปผู้เบิก"><div><b>${esc(r.who)}</b> ${esc(r.dept)}<small>${esc(names(r.keys))}</small><small>เบิก ${t(r.at)} · Duty ${esc(r.duty)}</small>${r.back?`<small>คืน ${t(r.back)} โดย ${esc(r.bwho)} · Duty ${esc(r.bduty)}</small>`:''}${r.note?`<small>หมายเหตุ: ${esc(r.note)}</small>`:''}${late(r)?'<b style="color:var(--o)">เกิน 12 ชั่วโมง</b>':''}
-${ret?`<input id="w${r.id}" placeholder="ชื่อผู้คืน" value="${esc(r.who)}"><input id="d${r.id}" placeholder="Duty ผู้รับคืน"><button class="go" data-ret="${r.id}">ยืนยันคืนกุญแจ</button>`:''}</div></div>`}
+${ret?`<input id="w${r.id}" placeholder="ชื่อผู้คืน" value="${esc(r.who)}"><input id="d${r.id}" placeholder="Duty ผู้รับคืน"><input id="p${r.id}" type="password" placeholder="รหัสคืนกุญแจ (Duty เป็นผู้ใส่)" aria-label="รหัสคืนกุญแจ" autocomplete="off"><button class="go" data-ret="${r.id}">ยืนยันคืนกุญแจ</button>`:''}</div></div>`}
 function draw(){
 const open=R.filter(r=>!r.back).sort((a,b)=>a.at-b.at);
 $('#nav').innerHTML=['เบิก','คืน ('+open.length+')','สรุป','ประวัติ'].map((n,i)=>`<button data-tab="${i}" class="${tab==i?'on':''}">${n}</button>`).join('');
@@ -84,8 +84,8 @@ else if(d.tab){tab=+d.tab;draw()}
 else if(d.key){sel.has(d.key)?sel.delete(d.key):sel.add(d.key);const y=scrollY;draw();scrollTo(0,y)}
 else if(b.id=='borrow'){const miss=!sel.size?'เลือกกุญแจอย่างน้อย 1 ดอก':!F.who?.trim()?'กรอกชื่อผู้เบิก':!F.duty?.trim()?'กรอกชื่อ Duty':!photo?'ถ่ายรูปผู้เบิกก่อน':'';if(miss){msg(miss);scrollTo(0,0);return}
 b.disabled=true;try{await api({action:'borrow',keys:[...sel],...F,photo})}catch(x){b.disabled=false;msg(x.message);scrollTo(0,0);load();return}sel.clear();F={duty:F.duty};photo='';tab=1;draw();scrollTo(0,0);load()}
-else if(d.ret){const r=R.find(x=>x.id==d.ret),w=$('#w'+r.id).value.trim(),u=$('#d'+r.id).value.trim();if(!w||!u){msg('กรอกชื่อผู้คืนและ Duty ผู้รับคืน');scrollTo(0,0);return}
-b.disabled=true;try{await api({action:'return',id:r.id,bwho:w,bduty:u})}catch(x){b.disabled=false;msg(x.message);load();return}Object.assign(r,{back:Date.now(),bwho:w,bduty:u});draw();load()}
+else if(d.ret){const r=R.find(x=>x.id==d.ret),w=$('#w'+r.id).value.trim(),u=$('#d'+r.id).value.trim(),rpin=$('#p'+r.id).value.trim();if(!w||!u||!rpin){msg('กรอกชื่อผู้คืน Duty ผู้รับคืน และรหัสคืนกุญแจ');scrollTo(0,0);return}
+b.disabled=true;try{await api({action:'return',id:r.id,bwho:w,bduty:u,rpin})}catch(x){b.disabled=false;msg(x.message);load();return}Object.assign(r,{back:Date.now(),bwho:w,bduty:u});draw();load()}
 else if(b.id=='csv'){const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
 const rows=[['เวลาเบิก','ผู้เบิก','แผนก','กุญแจ','Duty','เวลาคืน','ผู้คืน','Duty รับคืน','หมายเหตุ'],...R.map(r=>[t(r.at),r.who,r.dept,names(r.keys),r.duty,t(r.back),r.bwho,r.bduty,r.note])];
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(x=>x.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='key-log-store10.csv';a.click()}});

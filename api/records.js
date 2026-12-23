@@ -43,6 +43,14 @@ module.exports = async (req, res) => {
         const r = list.find(x => x.id === b.id);
         if (!r || r.back) return send(409, { error: 'รายการนี้คืนแล้วหรือไม่พบ' });
         if (!text(b.bwho) || !text(b.bduty)) return send(400, { error: 'ข้อมูลไม่ครบ' });
+        const code = process.env.RETURN_PIN;
+        if (!code) return send(500, { error: 'ยังไม่ได้ตั้ง RETURN_PIN ใน Vercel' });
+        if (Number(await redis('GET', 'keys10:fail')) >= 10) return send(429, { error: 'ใส่รหัสผิดหลายครั้ง รอ 10 นาที' });
+        if (text(b.rpin) !== code.trim()) {
+          await redis('INCR', 'keys10:fail');
+          await redis('EXPIRE', 'keys10:fail', '600');
+          return send(403, { error: 'รหัสคืนกุญแจไม่ถูกต้อง' });
+        }
         await put({ ...r, back: Date.now(), bwho: text(b.bwho), bduty: text(b.bduty) });
       } else return send(400, { error: 'คำสั่งไม่ถูกต้อง' });
       send(200, { ok: true });
