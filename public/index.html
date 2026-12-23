@@ -79,6 +79,6 @@ b.disabled=true;try{await api({action:'return',id:r.id,bwho:w,bduty:u})}catch(x)
 else if(b.id=='csv'){const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
 const rows=[['เวลาเบิก','ผู้เบิก','แผนก','กุญแจ','Duty','เวลาคืน','ผู้คืน','Duty รับคืน','หมายเหตุ'],...R.map(r=>[t(r.at),r.who,r.dept,names(r.keys),r.duty,t(r.back),r.bwho,r.bduty,r.note])];
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(x=>x.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='key-log-store10.csv';a.click()}});
-if(pin()){draw();load()}else login();
+draw();load();
 setInterval(()=>{if(ready&&!document.hidden)load()},30000);
 </script></body></html>

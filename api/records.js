@@ -15,8 +15,8 @@ const text = v => String(v || '').trim().slice(0, 200);
 module.exports = async (req, res) => {
   const send = (code, data) => res.status(code).json(data);
   res.setHeader('Cache-Control', 'no-store');
-  if (!URL_ || !TOKEN || !process.env.APP_PIN) return send(500, { error: 'ยังไม่ได้ตั้งค่าฐานข้อมูลหรือ APP_PIN' });
-  if (req.headers['x-pin'] !== encodeURIComponent(process.env.APP_PIN)) return send(401, { error: 'รหัสไม่ถูกต้อง' });
+  if (!URL_ || !TOKEN) return send(500, { error: 'ยังไม่ได้ตั้งค่าฐานข้อมูล' });
+  if (process.env.APP_PIN && req.headers['x-pin'] !== encodeURIComponent(process.env.APP_PIN)) return send(401, { error: 'รหัสไม่ถูกต้อง' });
   try {
     if (req.method === 'GET') {
       const id = req.query.photo;
